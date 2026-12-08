@@ -90,7 +90,7 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 
 | Layer | Technologies Used |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite 8, React Router v7, Tailwind CSS v4, Recharts, Lucide React |
+| **Frontend** | React 19, JavaScript, Vite 8, React Router v7, Tailwind CSS v4, Recharts, Lucide React |
 | **Typography** | Bricolage Grotesque (Display), Public Sans (Civic Body), IBM Plex Mono (Ticket IDs & Tabular Figures) |
 | **Backend** | Python 3.10+, Django 5, Django REST Framework (`backend/`) |
 | **AI Engine** | Google Gemini via `google-genai` (`gemini-4-hydrogen` primary with automatic transient failover to `gemini-3.1-flash-lite`) |
@@ -182,8 +182,8 @@ Defined in `.env.example` (never commit `.env` with real keys):
 | Command | Purpose |
 |---|---|
 | `python manage.py runserver 127.0.0.1:8000` | Starts the Django REST API. |
-| `npm run dev` | Starts the React + TypeScript Vite frontend on port `5173`. |
-| `npm run lint` | Type-checks the frontend (`tsc --noEmit`). |
+| `npm run dev` | Starts the React + JavaScript Vite frontend on port `5173`. |
+| `npm run check` | Runs the Vite production build to validate and bundle the JavaScript frontend. |
 | `npm run build` | Builds optimized frontend assets into `dist/`. |
 | `python manage.py test backend.civiclens` | Runs Django API tests. |
 
@@ -208,11 +208,11 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 ## Deployment Instructions
 
-1. Configure `GEMINI_API_KEY` in your hosting platform's secret manager (e.g., Google AI Studio **Settings > Secrets**, Cloud Run Secrets, or Render/Railway environment variables).
-2. Run `npm run build` and publish `dist/` on a static host configured to forward `/api/*` to Django.
-3. Run Django with `DJANGO_DEBUG=false`, a production `DJANGO_SECRET_KEY`, configured `DJANGO_ALLOWED_HOSTS`, and persistent storage.
-4. Verify `/api/health` returns `{"ok":true,...}` and test a live complaint submission at `/report`.
-5. Record the verified public live URL in [`docs/demo-link.md`](docs/demo-link.md).
+Render is the deployment target. The checked-in [`render.yaml`](render.yaml) describes one Django + React service, managed PostgreSQL, a persistent upload disk, and a health check. Deploys are configured to stay manual until validation is complete. Render's Django guidance uses PostgreSQL and WhiteNoise for production static files ([Django deployment guide](https://render.com/docs/deploy-django)); only data written under a persistent disk's mount path survives restarts ([persistent disk guide](https://render.com/docs/disks)).
+
+The smallest always-on configuration currently costs about **$13.25 USD/month before tax or usage changes**: $7/month for the web service, $6/month for PostgreSQL, and about $0.25/month for a 1 GB disk ([Render pricing](https://render.com/pricing)). The Blueprint has not been applied, so it has created no resources and incurred no charges. Apply it only after the frontend build and Django tests pass and the monthly cost is approved.
+
+When ready, connect this repository's `codex/react-django-migration` branch to Render, create a Blueprint from `render.yaml`, and enter `GEMINI_API_KEY` in the Render environment. Then verify `/api/health`, image persistence across a restart, and a real complaint submission. Record the verified public URL in [`docs/demo-link.md`](docs/demo-link.md) only after those live checks pass.
 
 > **Note on Live URL**: No unverified public URL is hardcoded in this README. See [`docs/demo-link.md`](docs/demo-link.md) for deployment and demo video link placeholders to finalize after publishing.
 
@@ -220,7 +220,7 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 ## Testing Overview
 
-Backend contract tests are in `backend/civiclens/tests.py`; run `python manage.py test backend.civiclens`. Run `npm run lint` and `npm run build` for the frontend. Live Gemini behavior requires a valid server-side key.
+Backend contract tests are in `backend/civiclens/tests.py`; run `python manage.py test backend.civiclens`. Run `npm run check` for the frontend production build. Live Gemini behavior requires a valid server-side key. See [`TESTING_REPORT.md`](TESTING_REPORT.md) for checks that ran and environment blockers.
 
 ---
 
@@ -229,7 +229,7 @@ Backend contract tests are in `backend/civiclens/tests.py`; run `python manage.p
 - **Single-Instance Local Persistence**: Django SQLite (`data/civiclens-django.sqlite3`) and `data/uploads/` persist on a single host; ephemeral multi-replica containers without shared persistent storage will not share local files. Existing databases can be copied with `python manage.py import_legacy`.
 - **Open Officer Access (Demo Mode)**: For frictionless hackathon judging, `/dashboard` and `/tickets/:ticketId` do not enforce officer login yet. Production municipal rollouts require RBAC authentication.
 - **No Interactive GIS Map Yet**: Citizens enter textual landmarks/addresses rather than dropping GPS map pins.
-- **Browser Visual/Mobile Check**: Responsive Tailwind layouts are implemented for desktop, tablet, and mobile viewports, while live interactive testing in this build environment focused on HTTP/API, TypeScript, and production build checks (see `TESTING_REPORT.md` for explicit pass vs. manual-verify status).
+- **Browser Visual/Mobile Check**: Responsive Tailwind layouts are implemented for desktop, tablet, and mobile viewports, while live interactive testing in this build environment could not run because project dependencies were unavailable (see `TESTING_REPORT.md` for exact results).
 
 ---
 

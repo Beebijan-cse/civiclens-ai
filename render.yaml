@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: civiclens-ai
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    preDeployCommand: python manage.py migrate --noinput
+    disk:
+      name: civiclens-uploads
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: civiclens-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: CIVICLENS_MEDIA_ROOT
+        value: /var/data/uploads
+      - key: GEMINI_API_KEY
+        sync: false
+
+databases:
+  - name: civiclens-db
+    region: singapore
+    databaseName: civiclens
+    user: civiclens
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    ipAllowList: []

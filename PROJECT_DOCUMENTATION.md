@@ -25,26 +25,26 @@ CivicLens bridges the gap between how citizens naturally report problems and how
 
 ## 4. Solution Architecture
 
-CivicLens uses a React + TypeScript single-page frontend and a Python Django REST Framework backend:
+CivicLens uses a React + JavaScript single-page frontend and a Python Django REST Framework backend. Render is the selected production target; deployment remains gated on successful build and test runs:
 
 - **Development Mode**: Vite serves the frontend on port `5173` and proxies `/api/*` to Django on port `8000`.
-- **Production Mode**: `npm run build` outputs static assets to `dist/`; publish them on a static host that forwards `/api/*` to the Django service.
+- **Production Mode**: The Render Docker build compiles the frontend, collects its static files into Django, and runs the API and SPA together. Managed PostgreSQL and a persistent disk hold tickets and uploads; the Render Blueprint keeps automatic deploys off until checks pass.
 
 ## 5. Frontend Architecture
 
-Built with React 19, TypeScript, React Router v7, Tailwind CSS v4, Recharts, and Lucide icons:
+Built with React 19, JavaScript, React Router v7, Tailwind CSS v4, Recharts, and Lucide icons:
 
-- **`src/App.tsx`**: Defines SPA routes (`/`, `/report`, `/analysis/:ticketId`, `/dashboard`, `/tickets/:ticketId`, and a clean 404 page) with scroll and hash management.
-- **`src/components/Navbar.tsx`**: Implements a clean 3-zone top bar (CivicLens wordmark, 4 single-line navigation links, 1 primary action CTA) plus accessible mobile navigation.
-- **`src/components/Footer.tsx`**: Institutional footer with route navigation and data transparency summary.
-- **`src/components/SafeImage.tsx`**: Resilient image renderer enforcing URL protocol validation (`isSafeImageSrc`), `referrerPolicy="no-referrer"`, and styled fallback containers.
-- **`src/lib/api.ts` & `src/lib/format.ts`**: Typed fetch wrapper with HTTP error propagation, relative/absolute timestamp formatting, confidence percentages, and consistent semantic severity/status styling.
+- **`src/App.jsx`**: Defines SPA routes (`/`, `/report`, `/analysis/:ticketId`, `/dashboard`, `/tickets/:ticketId`, and a clean 404 page) with scroll and hash management.
+- **`src/components/Navbar.jsx`**: Implements a clean 3-zone top bar (CivicLens wordmark, 4 single-line navigation links, 1 primary action CTA) plus accessible mobile navigation.
+- **`src/components/Footer.jsx`**: Institutional footer with route navigation and data transparency summary.
+- **`src/components/SafeImage.jsx`**: Resilient image renderer enforcing URL protocol validation (`isSafeImageSrc`), `referrerPolicy="no-referrer"`, and styled fallback containers.
+- **`src/lib/api.js` & `src/lib/format.js`**: Fetch wrapper with HTTP error propagation, relative/absolute timestamp formatting, confidence percentages, and consistent semantic severity/status styling.
 - **Pages**:
-  - `src/pages/LandingPage.tsx`: Hero split, live database metric strip, real complaint-to-action side-by-side transformation, Intelligence Engine bento grid, and 5-pillar capability overview.
-  - `src/pages/ReportPage.tsx`: Validated complaint form with character counter, language selector, drag-and-drop photo upload, one-click sample civic street photos & scenarios, staged AI processing feedback, and existing ticket ID lookup.
-  - `src/pages/AnalysisResultPage.tsx`: Structured citizen triage receipt showing ticket ID, summary, severity rationale, risk factors, confidence/uncertainty, visual observations, Duplicate Radar links, and advisory next step.
-  - `src/pages/DashboardPage.tsx`: Municipal Command Center with clickable KPI cards, status filter strip, Recharts category bar chart, clickable department workload breakdown, live search + 4 dropdown filters, strict priority-ordered queue table, and formula-safe CSV export.
-  - `src/pages/TicketDetailsPage.tsx`: Officer workspace displaying full evidence, Duplicate Radar links, status update & department reassignment form, and immutable chronological audit timeline.
+  - `src/pages/LandingPage.jsx`: Hero split, live database metric strip, real complaint-to-action side-by-side transformation, Intelligence Engine bento grid, and 5-pillar capability overview.
+  - `src/pages/ReportPage.jsx`: Validated complaint form with character counter, language selector, drag-and-drop photo upload, one-click sample civic street photos & scenarios, staged AI processing feedback, and existing ticket ID lookup.
+  - `src/pages/AnalysisResultPage.jsx`: Structured citizen triage receipt showing ticket ID, summary, severity rationale, risk factors, confidence/uncertainty, visual observations, Duplicate Radar links, and advisory next step.
+  - `src/pages/DashboardPage.jsx`: Municipal Command Center with clickable KPI cards, status filter strip, Recharts category bar chart, clickable department workload breakdown, live search + 4 dropdown filters, strict priority-ordered queue table, and formula-safe CSV export.
+  - `src/pages/TicketDetailsPage.jsx`: Officer workspace displaying full evidence, Duplicate Radar links, status update & department reassignment form, and immutable chronological audit timeline.
 
 ## 6. Backend Architecture
 

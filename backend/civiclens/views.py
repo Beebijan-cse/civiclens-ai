@@ -59,6 +59,7 @@ def save_image(encoded, mime):
     if not valid:
         raise ValueError("Uploaded file bytes do not match a valid JPEG, PNG, or WebP image.")
     name = f"{uuid.uuid4()}.{IMAGE_TYPES[mime]}"
+    settings.MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
     target = (settings.MEDIA_ROOT / name).resolve()
     if settings.MEDIA_ROOT.resolve() not in target.parents:
         raise ValueError("Invalid upload destination path.")
