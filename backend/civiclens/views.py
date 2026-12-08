@@ -49,8 +49,6 @@ def save_image(encoded, mime):
         raise ValueError("Invalid image encoding.")
     if not raw:
         raise ValueError("Uploaded image file is empty.")
-    if len(raw) < 12:
-        raise ValueError("Uploaded image is too small to be a valid photograph.")
     if len(raw) > 5 * 1024 * 1024:
         raise ValueError("Uploaded image exceeds the 5 MB size limit.")
     valid = ((mime == "image/jpeg" and raw.startswith(b"\xff\xd8\xff")) or
@@ -58,6 +56,8 @@ def save_image(encoded, mime):
              (mime == "image/webp" and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"))
     if not valid:
         raise ValueError("Uploaded file bytes do not match a valid JPEG, PNG, or WebP image.")
+    if len(raw) < 12:
+        raise ValueError("Uploaded image is too small to be a valid photograph.")
     name = f"{uuid.uuid4()}.{IMAGE_TYPES[mime]}"
     settings.MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
     target = (settings.MEDIA_ROOT / name).resolve()
