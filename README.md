@@ -67,11 +67,11 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 
 | # | Official Requirement | Status | Implemented Capabilities |
 |---|---|---|---|
-| **1** | **Citizen Complaint Submission** (`/report`) | Implemented & Verified | Free-text English/regional intake, optional JPEG/PNG/WebP photo upload (≤ 5 MB) with live preview, optional landmark & language hint, sample demo scenarios/photos, inline validation, ticket lookup, unique `CL-YYYY-NNNN` ticket ID generation. |
-| **2** | **AI Issue Classification** (`server/gemini.ts`) | Implemented & Verified | Genuine server-side Google Gemini (`@google/genai`) structured JSON analysis classifying into `Roads`, `Waste`, `Water`, `Electricity`, `Trees`, `Drainage`, or `Other` across text, photo, and multilingual inputs. |
-| **3** | **Intelligent Severity Assignment** | Implemented & Verified | Calibrated `Critical`, `High`, `Medium`, or `Low` assignment with one-line severity explanation, risk factors, confidence score, and explicit uncertainty notes. |
-| **4** | **Automatic Department Routing** | Implemented & Verified | Automatic routing across 7 municipal departments (`Roads`, `Waste Management`, `Water Supply`, `Electricity`, `Parks and Tree Management`, `Drainage`, `General Civic Services`) plus officer reassignment with full audit logging. |
-| **5** | **Priority-Based Municipal Dashboard** (`/dashboard`) | Implemented & Verified | SQLite-backed metrics (total, severity counts, status overview, category Recharts graph, clickable department workload), search, multi-filter controls, strict `Critical → High → Medium → Low` queue sorting, CSV export, and full ticket detail/status management (`/tickets/:ticketId`). |
+| **1** | **Citizen Complaint Submission** (`/report`) | Implemented; migration checks pending | Free-text English/regional intake, optional JPEG/PNG/WebP photo upload (≤ 5 MB) with live preview, optional landmark & language hint, sample demo scenarios/photos, inline validation, ticket lookup, unique `CL-YYYY-NNNN` ticket ID generation. |
+| **2** | **AI Issue Classification** (`backend/civiclens/gemini.py`) | Implemented | Genuine server-side Google Gemini (`google-genai`) structured JSON analysis classifying into `Roads`, `Waste`, `Water`, `Electricity`, `Trees`, `Drainage`, or `Other` across text, photo, and multilingual inputs. |
+| **3** | **Intelligent Severity Assignment** | Implemented; migration checks pending | Calibrated `Critical`, `High`, `Medium`, or `Low` assignment with one-line severity explanation, risk factors, confidence score, and explicit uncertainty notes. |
+| **4** | **Automatic Department Routing** | Implemented; migration checks pending | Automatic routing across 7 municipal departments (`Roads`, `Waste Management`, `Water Supply`, `Electricity`, `Parks and Tree Management`, `Drainage`, `General Civic Services`) plus officer reassignment with full audit logging. |
+| **5** | **Priority-Based Municipal Dashboard** (`/dashboard`) | Implemented; migration checks pending | SQLite-backed metrics (total, severity counts, status overview, category Recharts graph, clickable department workload), search, multi-filter controls, strict `Critical → High → Medium → Low` queue sorting, CSV export, and full ticket detail/status management (`/tickets/:ticketId`). |
 
 ---
 
@@ -90,11 +90,11 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 
 | Layer | Technologies Used |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite 8, React Router v7, Tailwind CSS v4, Recharts, Lucide React |
+| **Frontend** | React 19, JavaScript, Vite 8, React Router v7, Tailwind CSS v4, Recharts, Lucide React |
 | **Typography** | Bricolage Grotesque (Display), Public Sans (Civic Body), IBM Plex Mono (Ticket IDs & Tabular Figures) |
-| **Backend** | Node.js, Express 4 (`server.ts`), TSX |
-| **AI Engine** | Google Gemini via `@google/genai` (`gemini-4-hydrogen` primary with automatic transient failover to `gemini-3.1-flash-lite`) |
-| **Database & Storage** | SQLite via `better-sqlite3` (`data/civiclens.db`, WAL mode) + server-side validated image storage (`data/uploads/`) |
+| **Backend** | Python 3.10+, Django 5, Django REST Framework (`backend/`) |
+| **AI Engine** | Google Gemini via `google-genai` (`gemini-4-hydrogen` primary with automatic transient failover to `gemini-3.1-flash-lite`) |
+| **Database & Storage** | Django ORM + SQLite (`data/civiclens-django.sqlite3`) and validated server-side image storage (`data/uploads/`) |
 
 ---
 
@@ -108,16 +108,16 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
                                   | JSON REST API (/api/*)
                                   v
 +-------------------------------------------------------------------+
-|                  Express Backend Server (server.ts)               |
+|                 Django REST Framework API (backend/)              |
 |  - Input validation & magic-byte image verification               |
 |  - Security headers (nosniff, Referrer-Policy, upload CSP)        |
-|  - Vite middleware (dev) / static dist SPA serving (production)   |
+|  - ORM persistence, REST responses, and audit history               |
 +-------------------+---------------------------+-------------------+
                     |                           |
                     v                           v
 +-----------------------------------+  +----------------------------+
-|   server/gemini.ts (Server-Only)  |  |  server/db.ts (SQLite WAL) |
-| - @google/genai SDK               |  | - complaints table         |
+| backend/civiclens/gemini.py       |  | Django ORM models          |
+| - google-genai SDK                |  | - Complaint records        |
 | - gemini-4-hydrogen (Thinking LOW)|  | - ticket_history audit log |
 | - Transient failover -> 3.1 lite  |  | - Strict P1->P4 SQL sort   |
 | - Structured JSON responseSchema  |  | - Parameterized queries    |
@@ -130,8 +130,8 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 ## Complaint-to-Action Workflow
 
 1. **Citizen Intake**: User describes an issue in English or a regional language and/or uploads a street photo on `/report`.
-2. **Validation & Evidence Verification**: Express validates description length, verifies image MIME type, size (≤ 5 MB), and JPEG/PNG/WebP magic bytes, and writes verified images to `data/uploads/`.
-3. **Gemini Multimodal & Multilingual Triage**: `server/gemini.ts` sends the text, optional inline image bytes, and recent stored ticket summaries to Google Gemini with a strict JSON `responseSchema`.
+2. **Validation & Evidence Verification**: Django REST Framework validates description length, verifies image MIME type, size (≤ 5 MB), and JPEG/PNG/WebP magic bytes, and writes verified images to `data/uploads/`.
+3. **Gemini Multimodal & Multilingual Triage**: `backend/civiclens/gemini.py` sends the text, optional inline image bytes, and recent stored ticket summaries to Google Gemini with a strict JSON schema.
 4. **Guardrails & Persistence**: The server normalizes enum values, validates Duplicate Radar ticket IDs against real SQLite records, stores the complaint and initial `CREATED` audit record atomically, and returns a unique `CL-YYYY-NNNN` ticket.
 5. **Officer Triage & Resolution**: The ticket immediately appears in `/dashboard` ranked by severity. Officers inspect evidence, review Duplicate Radar links, reassign departments if needed, and progress the status through resolution with full audit history.
 
@@ -140,8 +140,8 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 ## Installation & Local Setup
 
 ### Prerequisites
-- Node.js 20+ (tested on Node 22)
-- npm or Bun
+- Python 3.10+
+- Node.js 20+ and npm
 - A valid Google Gemini API key
 
 ### Setup Steps
@@ -149,12 +149,18 @@ Rather than building a generic form + CRUD admin table, CivicLens integrates the
 git clone https://github.com/Beebijan-cse/civiclens-ai.git
 cd civiclens-ai
 npm install
-cp .env.example .env
-# Add your GEMINI_API_KEY in .env
-npm run dev
+python -m venv .venv
+# Windows: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# Edit .env and set GEMINI_API_KEY for AI complaint submissions.
+python manage.py migrate
+python manage.py seed_demo  # optional: load six sample tickets on a fresh database
+python manage.py runserver 127.0.0.1:8000
 ```
 
-Open `http://localhost:3000` in your browser.
+In a second terminal, run `npm run dev`, then open `http://localhost:5173`. Vite proxies `/api/*` to Django on port 8000.
 
 ---
 
@@ -164,9 +170,10 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 | Variable | Required | Description |
 |---|---|---|
-| `GEMINI_API_KEY` | Yes | Server-side Google Gemini API key (`process.env.GEMINI_API_KEY`). Never exposed to frontend code. |
-| `APP_URL` | Optional | Public URL of the deployed application. |
-| `NODE_ENV` | Optional | Set to `production` when serving the compiled `dist/` bundle. |
+| `GEMINI_API_KEY` | Yes for new reports | Server-side Google Gemini API key. Never exposed to frontend code. |
+| `DJANGO_SECRET_KEY` | Yes in production | Django signing key; set a unique secret outside local development. |
+| `DJANGO_DEBUG` | Optional | Defaults to `true`; set to `false` in production. |
+| `DJANGO_ALLOWED_HOSTS` | Optional | Comma-separated hostnames. |
 
 ---
 
@@ -174,16 +181,17 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Starts Express + Vite middleware development server on port `3000` (`tsx server.ts`). |
-| `npm run lint` | Runs strict TypeScript type-checking (`tsc --noEmit`). |
-| `npm run build` | Builds optimized frontend bundle into `dist/` and copies generated civic image assets. |
-| `npm start` | Runs the production server (`NODE_ENV=production node server.ts` or `NODE_ENV=production npx tsx server.ts`). |
+| `python manage.py runserver 127.0.0.1:8000` | Starts the Django REST API. |
+| `npm run dev` | Starts the React + JavaScript Vite frontend on port `5173`. |
+| `npm run check` | Runs the Vite production build to validate and bundle the JavaScript frontend. |
+| `npm run build` | Builds optimized frontend assets into `dist/`. |
+| `python manage.py test backend.civiclens` | Runs Django API tests. |
 
 ---
 
 ## Google Gemini AI Integration
 
-- Implemented exclusively on the server in `server/gemini.ts` using `@google/genai`.
+- Implemented exclusively on the server in `backend/civiclens/gemini.py` using `google-genai`.
 - Uses `gemini-4-hydrogen` (`ThinkingLevel.LOW`) as primary model with a bounded 12-second timeout and automatic failover to `gemini-3.1-flash-lite` if the primary model experiences transient `503 UNAVAILABLE` high-demand spikes.
 - Enforces strict JSON output via `responseMimeType: "application/json"` and `responseSchema`.
 - Never masks API failures or missing credentials with fake/hardcoded AI responses—errors propagate cleanly to the citizen UI.
@@ -192,19 +200,19 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 ## Database Configuration
 
-- Uses **SQLite** via `better-sqlite3` persisted at `data/civiclens.db` in WAL mode with foreign keys enabled.
-- Automatically initializes `complaints` and `ticket_history` tables on startup and seeds 6 realistic initial municipal tickets (including English, Hindi, and Spanish cases with sample photos) only when the database is empty.
-- All queries use parameterized prepared statements (`?` / `@param`).
+- Uses **SQLite** through Django's ORM at `data/civiclens-django.sqlite3`; run `python manage.py migrate` to create tables.
+- Uploaded evidence remains under `data/uploads/`. To retain tickets from an existing installation, run `python manage.py import_legacy`; it reads `data/civiclens.db` without changing it. Seed a new demo database with `python manage.py seed_demo` instead.
+- ORM filters use parameterized SQL. API contract tests cover ordering, filtering, updates, validation, and audit records.
 
 ---
 
 ## Deployment Instructions
 
-1. Configure `GEMINI_API_KEY` in your hosting platform's secret manager (e.g., Google AI Studio **Settings > Secrets**, Cloud Run Secrets, or Render/Railway environment variables).
-2. Run `npm run build` to compile the frontend into `dist/`.
-3. Start the server with `NODE_ENV=production` on port `3000` (`npm run dev` or `NODE_ENV=production npx tsx server.ts`).
-4. Verify `/api/health` returns `{"ok":true,...}` and test a live complaint submission at `/report`.
-5. Record the verified public live URL in [`docs/demo-link.md`](docs/demo-link.md).
+Render is the deployment target. The checked-in [`render.yaml`](render.yaml) describes one Django + React service, managed PostgreSQL, a persistent upload disk, and a health check. Deploys are configured to stay manual until validation is complete. Render's Django guidance uses PostgreSQL and WhiteNoise for production static files ([Django deployment guide](https://render.com/docs/deploy-django)); only data written under a persistent disk's mount path survives restarts ([persistent disk guide](https://render.com/docs/disks)).
+
+The smallest always-on configuration currently costs about **$13.25 USD/month before tax or usage changes**: $7/month for the web service, $6/month for PostgreSQL, and about $0.25/month for a 1 GB disk ([Render pricing](https://render.com/pricing)). The Blueprint has not been applied, so it has created no resources and incurred no charges. Apply it only after the frontend build and Django tests pass and the monthly cost is approved.
+
+When ready, connect this repository's `codex/react-django-migration` branch to Render, create a Blueprint from `render.yaml`, and enter `GEMINI_API_KEY` in the Render environment. Then verify `/api/health`, image persistence across a restart, and a real complaint submission. Record the verified public URL in [`docs/demo-link.md`](docs/demo-link.md) only after those live checks pass.
 
 > **Note on Live URL**: No unverified public URL is hardcoded in this README. See [`docs/demo-link.md`](docs/demo-link.md) for deployment and demo video link placeholders to finalize after publishing.
 
@@ -212,16 +220,16 @@ Defined in `.env.example` (never commit `.env` with real keys):
 
 ## Testing Overview
 
-Evidence-based QA testing (TypeScript checks, production build, dependency security audit, API validation, live multimodal Gemini analysis, Duplicate Radar matching, security upload rejection, filter queries, status/department updates, and restart persistence) is documented in [`TESTING_REPORT.md`](TESTING_REPORT.md).
+Backend contract tests are in `backend/civiclens/tests.py`; run `python manage.py test backend.civiclens`. Run `npm run check` for the frontend production build. Live Gemini behavior requires a valid server-side key. See [`TESTING_REPORT.md`](TESTING_REPORT.md) for checks that ran and environment blockers.
 
 ---
 
 ## Known Limitations
 
-- **Single-Instance Local Persistence**: SQLite (`data/civiclens.db`) and `data/uploads/` persist across page refreshes and server restarts on a single host, but ephemeral multi-replica containers without a persistent volume will not share local SQLite files across instances.
+- **Single-Instance Local Persistence**: Django SQLite (`data/civiclens-django.sqlite3`) and `data/uploads/` persist on a single host; ephemeral multi-replica containers without shared persistent storage will not share local files. Existing databases can be copied with `python manage.py import_legacy`.
 - **Open Officer Access (Demo Mode)**: For frictionless hackathon judging, `/dashboard` and `/tickets/:ticketId` do not enforce officer login yet. Production municipal rollouts require RBAC authentication.
 - **No Interactive GIS Map Yet**: Citizens enter textual landmarks/addresses rather than dropping GPS map pins.
-- **Browser Visual/Mobile Check**: Responsive Tailwind layouts are implemented for desktop, tablet, and mobile viewports, while live interactive testing in this build environment focused on HTTP/API, TypeScript, and production build checks (see `TESTING_REPORT.md` for explicit pass vs. manual-verify status).
+- **Browser Visual/Mobile Check**: Responsive Tailwind layouts are implemented for desktop, tablet, and mobile viewports, while live interactive testing in this build environment could not run because project dependencies were unavailable (see `TESTING_REPORT.md` for exact results).
 
 ---
 

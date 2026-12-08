@@ -1,40 +1,39 @@
-# CivicLens — Evidence-Based Quality Assurance & Testing Report
+# CivicLens verification report
 
-**Environment Tested**: Node.js + Express (`tsx server.ts`) on `http://localhost:3000`, SQLite (`better-sqlite3` WAL), Google Gemini API (`@google/genai` server-side).  
-**Integrity Policy**: Only checks actually executed against the running application or build toolchain are marked **Pass**. Items requiring hands-on browser viewport verification are explicitly marked **Not tested (manual check required)**.
+## Current code and checks
 
----
+The frontend is React with JavaScript, JSX, and CSS. The API is Django REST Framework in Python. The code has not been deployed.
 
-## 1. Functional & AI Workflow Test Matrix
+| Check | Result | Evidence |
+|---|---|---|
+| Python syntax compilation | Passed | `python -m compileall -q backend manage.py` |
+| Django API tests | Blocked | `python manage.py test backend.civiclens` stops at `ModuleNotFoundError: No module named 'django'`. |
+| Django migrations | Not run | Django is not installed in this environment. |
+| Frontend production build | Blocked | `npm run build` stops because the `vite` command is not installed. |
+| Frontend JSX/build check | Blocked | No local Vite dependency or cached Node packages are available, so JSX has not been compiled. |
+| Plain JavaScript syntax | Passed | `node --check` passed for the `.js` modules and Vite configuration. |
+| Frontend helper behavior | Passed | Node assertions passed for formatting helpers and category, severity, department, and status lists. |
+| Frontend API wrapper behavior | Passed | Mocked Node requests verified stats, filtered complaint list, complaint lookup, create, and update request handling. |
+| Automated CI suite | Prepared, not run | `.github/workflows/verify.yml` runs the frontend build, Django configuration check, API tests, and container build on the development branch. |
+| Frontend local imports | Passed | A local-path check found all relative JS, JSX, and CSS imports. |
+| Package manifest parse | Passed | `package.json` parses as JSON. |
+| Patch whitespace check | Passed | `git diff --check`. |
+| Live Gemini submission | Not run | Requires installed Python dependencies and a valid server-side `GEMINI_API_KEY`. |
 
-| # | Test Case | Expected Result | Actual Result | Status | Notes |
-|---|---|---|---|---|---|
-| 1 | **English Complaint Submission** | Valid English complaint submitted via `POST /api/complaints` returns `201 Created`, unique `CL-YYYY-NNNN` ticket ID, and structured summary. | Submitted English pothole complaint (`Market Street & 5th Crosswalk, Ward 4`). Returned `201 Created` with ticket `CL-2026-0007`. | **Pass** | Verified live against running Express + Gemini backend. |
-| 2 | **Regional-Language Complaint** | Romanized Hindi complaint understood semantically, original text preserved, English summary generated, and language detected accurately. | Submitted `"Station Road par drain poori tarah kachre se jaam ho gayi hai, ganda paani sadak par fail raha hai."` Returned `201 Created` (`CL-2026-0008`), `detected_language: "Hindi (Romanized)"`, English summary generated. | **Pass** | Completed in 12.4s via genuine Gemini failover pipeline. |
-| 3 | **Photo Upload & Validation** | Valid JPEG/PNG/WebP ≤ 5 MB saved securely under `data/uploads/` and served at `/api/uploads/:filename`; spoofed script payload claiming `image/jpeg` rejected with `400`. | Valid JPEG saved and served at `/api/uploads/97da5e2b-3804-4f76-a510-3aac655b03e4.jpg` (`200 OK`, `CSP: default-src 'none'`, `X-Content-Type-Options: nosniff`). Spoofed `<script>` upload returned `400 Bad Request` (`Uploaded file bytes do not match a valid JPEG, PNG, or WebP image.`). | **Pass** | Magic-byte signature check + path-traversal rejection (`400`) both verified. |
-| 4 | **Text + Image Combined Analysis** | Multimodal Gemini Vision inspects attached street photo alongside text and populates factual `visual_observations`. | For `CL-2026-0007`, Gemini returned grounded visual observations: *"A large, deep pothole is visible in the middle of a paved roadway, immediately adjacent to the white markings of a pedestrian crosswalk. The hole is filled with standing water and has jagged, crumbling asphalt edges."* | **Pass** | Photo-only (zero-text) submission is supported in schema/API but was not separately invoked in live run. |
-| 5 | **AI Issue Classification** | Complaints semantically classified into valid civic categories (`Roads`, `Waste`, `Water`, `Electricity`, `Trees`, `Drainage`, `Other`). | `CL-2026-0007` classified as `Roads`; `CL-2026-0008` (Hindi drain overflow) classified as `Drainage`. | **Pass** | Strict enum post-validation enforced in `server/gemini.ts`. |
-| 6 | **Severity & One-Line Explanation** | Calibrated `Critical`/`High`/`Medium`/`Low` level assigned with a clear one-line safety/impact reason without marking routine issues Critical. | `CL-2026-0007` rated `High` (*"The pothole is located directly at a busy pedestrian crosswalk and is causing dangerous skidding for two-wheeled vehicles."*). `CL-2026-0008` rated `High` (*"Overflowing sewage onto a public road poses a significant public health risk and potential traffic hazard."*). | **Pass** | Consistent with risk calibration rubric. |
-| 7 | **Automatic Department Routing** | Complaints automatically routed to exact matching municipal department. | `CL-2026-0007` → `Roads Department`; `CL-2026-0008` → `Drainage Department`. | **Pass** | Also generated practical advisory `recommended_action` for both tickets. |
-| 8 | **Duplicate Radar Detection** | Similar new complaint flags existing related ticket ID with similarity score and explanation without deleting/merging either record. | `CL-2026-0007` flagged existing `CL-2026-0002` with `similarity_score: 1.0`, reason referencing identical pothole and intersection, enriched with existing ticket status (`Assigned`). Both tickets preserved in SQLite. | **Pass** | Verified ID against SQLite so AI cannot hallucinate nonexistent ticket IDs. |
-| 9 | **Dashboard Priority Sorting** | `GET /api/complaints` strictly orders tickets `Critical → High → Medium → Low`, then newest first. | Verified live queue order: `CL-2026-0002 (Critical)`, `CL-2026-0001 (Critical)`, `CL-2026-0007 (High)`, `CL-2026-0004 (High)`, `CL-2026-0003 (High)`, `CL-2026-0005 (Medium)`, `CL-2026-0006 (Low)`. | **Pass** | Enforced directly in SQL `ORDER BY CASE severity ...`. |
-| 10 | **Search & Multi-Dimensional Filters** | Search, severity, category, department, and status query params return exact matching subsets. | Verified `?severity=Critical&category=Roads` (`[CL-2026-0002]`), `?search=Market` (`[CL-2026-0002, CL-2026-0007, CL-2026-0005]`), `?department=Water Supply Department` (`[CL-2026-0003]`), `?status=Under Review` (`[CL-2026-0007, CL-2026-0003, CL-2026-0005]`). | **Pass** | Parameterized SQL queries across all filter combinations. |
-| 11 | **Ticket Status Update** | `PATCH /api/complaints/:ticketId` updates status, persists to SQLite, and appends `STATUS_CHANGE` entry to `ticket_history`. | Updated `CL-2026-0005` (`Submitted → Under Review`) and `CL-2026-0007` (`Submitted → Under Review`). Both persisted and appended timestamped history rows. | **Pass** | Reflected immediately in `GET /api/stats` status counts. |
-| 12 | **Department Reassignment** | Officers can reassign a ticket to another valid municipal department with audit logging. | Reassigned `CL-2026-0007` to `Drainage Department` and back to `Roads Department`; `ticket_history` recorded both `DEPARTMENT_REASSIGNED` transitions (total 4 audit entries). | **Pass** | Invalid department strings rejected with `400 Bad Request`. |
-| 13 | **Refresh & Server Restart Persistence** | Created tickets, uploaded photos, status changes, and audit history survive full server restart and page refresh. | Restarted dev server (`restart_dev_server`) after creating `CL-2026-0007`. Re-queried `GET /api/complaints/CL-2026-0007` and uploaded photo URL — full record, 4 history entries, duplicate link, and image file remained intact. | **Pass** | Backed by on-disk SQLite WAL database (`data/civiclens.db`). |
-| 14 | **API Failure & Validation Handling** | Empty submissions, invalid ticket IDs, and transient upstream AI errors return clean HTTP status codes and readable error JSON (never mocked/fake AI responses). | Empty `POST /api/complaints` returned `400`; nonexistent `CL-2026-9999` returned `404`; transient `503 UNAVAILABLE` from primary model initially surfaced cleanly as error, and after adding 12s timeout failover automatically succeeded via `gemini-3.1-flash-lite`. | **Pass** | Orphaned uploaded photos are unlinked on AI failure. |
-| 15 | **SPA Routing & Sample Asset Availability** | All 5 website routes + 404 fallback return HTTP `200` with SPA root, and all 4 generated street photos load as valid `image/jpeg`. | Verified HTTP `200` on `/`, `/report`, `/dashboard`, `/tickets/CL-2026-0002`, `/analysis/CL-2026-0002`, and `/does-not-exist`; all 4 `/src/assets/images/*.jpg` files returned `200 image/jpeg`. Fixed cross-route `/#intelligence-engine` link to use SPA `<Link>` instead of full reload. | **Pass** | Verified via live HTTP requests and code inspection. |
-| 16 | **Photo-Only Submission (No Text, No Location)** | Submitting only a street photo with blank description and blank location generates a valid ticket with `detected_language: "Image Only (No Text)"`, grounded visual observations, and uncertainty note. | Submitted water-leak JPEG with empty description & location. Returned `201 Created` (`CL-2026-0009`), `detected_language: "Image Only (No Text)"`, `category: "Water"`, `severity: "High"`, `department: "Water Supply Department"`, detailed `visual_observations`, explicit `uncertainty_note` regarding missing location, and Duplicate Radar match to `CL-2026-0003` (95% similarity). | **Pass** | Verified live via `POST /api/complaints` (17.5s latency). |
-| 17 | **Desktop, Tablet & Mobile Visual Responsiveness** | Layouts render cleanly with zero horizontal overflow, readable contrast, and accessible touch targets across desktop (1440px), tablet (768px), and mobile (375px). | Responsive Tailwind grids, collapsible mobile nav drawer, `overflow-x-auto` queue wrapper, and `flex-wrap` action button groups verified in code; headless Chromium is not installed in this container so visual browser rendering was not automated. | **Not tested (manual check required)** | Verify visually in Preview across desktop, tablet, and mobile widths before final approval. |
+Dependency installation could not proceed because this environment could not resolve the package index; no packages are cached for offline installation. The failed Django and Vite commands are environment blockers, not passing tests. The JavaScript migration therefore still needs a Vite build and the Django test suite before it is ready to deploy.
 
----
+## Commands to run when package access is available
 
-## 2. Build, Static Analysis & Security Checks
+```bash
+npm install
+npm run check
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py test backend.civiclens
+```
 
-| Check | Command / Method | Result | Notes |
-|---|---|---|---|
-| **TypeScript Type Check** | `npm run lint` (`tsc --noEmit`) | **Pass** | 0 type errors across frontend and backend TypeScript files. |
-| **Production Build** | `npm run build` (`vite build`) | **Pass** | Compiled clean `dist/` bundle and copied `src/assets/images/` into `dist/src/assets/images/`. |
-| **Dependency Security Audit** | `bun audit` | **Pass** | 0 vulnerabilities across 305 checked packages. |
-| **Secret & Static Sink Scan** | `grep` across `src/`, `server/`, `server.ts`, docs | **Pass** | 0 exposed API keys, passwords, tokens, `dangerouslySetInnerHTML`, `innerHTML`, or `eval()`. |
-| **Health Endpoint Check** | `GET /api/health` | **Pass** | Returns `200 OK` JSON with service name and timestamp. |
+For a live AI submission test, start Django with `python manage.py runserver 127.0.0.1:8000`, start Vite in a second terminal with `npm run dev`, configure `GEMINI_API_KEY` in the server environment, then submit a report through `/report`.
+
+## Render readiness
+
+Render configuration has been prepared in `Dockerfile`, `.dockerignore`, and `render.yaml`. It builds the JavaScript frontend, collects Django static files, uses managed PostgreSQL, keeps uploads on a persistent disk, and disables automatic deploys. The blueprint has not been applied and no resources were created. Full validation is still blocked on local dependency downloads; the new GitHub Actions suite must pass the Vite build, Django tests, and container build before deployment. Applying the blueprint will create paid resources estimated at about $13.25 USD/month before tax or usage changes.
