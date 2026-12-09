@@ -3,7 +3,12 @@ name: Verify CivicLens
 on:
   push:
     branches:
+      - main
+      - fix/audit-free-deployment
       - codex/react-django-migration
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,33 +17,56 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: civiclens
+          POSTGRES_USER: civiclens
+          POSTGRES_PASSWORD: civiclens-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "24"
 
-      - name: Build React frontend
+      - name: Install frontend dependencies and run checks
         run: |
           npm install --no-audit --no-fund
           npm run check
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Check Django configuration
-        run: python manage.py check
+      - name: Verify Python syntax
+        run: python -m compileall -q backend manage.py
 
-      - name: Run Django API tests
-        run: python manage.py test backend.civiclens
+      - name: Check Django configuration and migrations
+        env:
+          DATABASE_URL: postgresql://civiclens:civiclens-ci-password@127.0.0.1:5432/civiclens
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run Django API tests against PostgreSQL
+        env:
+          DATABASE_URL: postgresql://civiclens:civiclens-ci-password@127.0.0.1:5432/civiclens
+        run: python manage.py test backend.civiclens -v 2
 
       - name: Build production container
         run: docker build --tag civiclens-ci .

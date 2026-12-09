@@ -25,10 +25,10 @@ CivicLens bridges the gap between how citizens naturally report problems and how
 
 ## 4. Solution Architecture
 
-CivicLens uses a React + JavaScript single-page frontend and a Python Django REST Framework backend. Render is the selected production target; deployment remains gated on successful build and test runs:
+CivicLens uses a React + JavaScript single-page frontend and a Python Django REST Framework backend backed by PostgreSQL:
 
 - **Development Mode**: Vite serves the frontend on port `5173` and proxies `/api/*` to Django on port `8000`.
-- **Production Mode**: The Render Docker build compiles the frontend, collects its static files into Django, and runs the API and SPA together. Managed PostgreSQL and a persistent disk hold tickets and uploads; the Render Blueprint keeps automatic deploys off until checks pass.
+- **Production Mode (₹0 Free Tier)**: Vercel Hobby serves the React + Vite SPA (`vercel.json` handles SPA rewrites and security headers, preserving the existing deployed URL), while a Render Free Docker web service runs Django + Gunicorn + WhiteNoise connected to Neon Serverless PostgreSQL (`DATABASE_URL`). Verified image uploads persist in PostgreSQL (`UploadedMedia`) so container spin-downs never break images.
 
 ## 5. Frontend Architecture
 
@@ -62,7 +62,7 @@ Implemented in `backend/civiclens/views.py`, `backend/civiclens/gemini.py`, and 
 
 ## 7. Database Structure
 
-SQLite (`data/civiclens-django.sqlite3`) via Django ORM with JSON fields for risk factors and duplicate candidates:
+PostgreSQL (production via `DATABASE_URL`) / SQLite fallback (local dev when `DATABASE_URL` is unset) via Django ORM (`civiclens_complaint`, `civiclens_tickethistory`, and `civiclens_uploadedmedia`):
 
 ### `complaints` Table
 - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`)
