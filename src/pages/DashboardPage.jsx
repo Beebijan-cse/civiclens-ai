@@ -71,7 +71,7 @@ export function DashboardPage() {
         department: departmentFilter,
         status: statusFilter,
       });
-      setComplaints(rows);
+      setComplaints(Array.isArray(rows) ? rows : []);
       setQueueError(null);
     } catch (err) {
       setQueueError(err instanceof Error ? err.message : 'Failed to load complaint queue.');
@@ -170,7 +170,7 @@ export function DashboardPage() {
   }
 
   const categoryChartData =
-    stats?.byCategory.map((item) => ({
+    stats?.byCategory?.map((item) => ({
       name: item.name,
       Tickets: item.count,
     })) ?? [];
@@ -254,7 +254,7 @@ export function DashboardPage() {
           {SEVERITY_LEVELS.map((level) => {
             const style = getSeverityStyle(level);
             const active = severityFilter === level;
-            const count = stats?.bySeverity[level] ?? 0;
+            const count = stats?.bySeverity?.[level] ?? 0;
             return (
               <button
                 key={level}
@@ -325,7 +325,7 @@ export function DashboardPage() {
               >
                 <p className={`text-xs font-semibold ${stStyle.text}`}>{st}</p>
                 <p className="mt-1 font-mono text-xl font-semibold text-[#0B1324] tabular-nums">
-                  {loadingStats ? '—' : stats?.byStatus[st] ?? 0}
+                  {loadingStats ? '—' : stats?.byStatus?.[st] ?? 0}
                 </p>
               </button>
             );
@@ -787,7 +787,7 @@ export function DashboardPage() {
           </div>
 
           <div className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0]">
-            {(stats?.byDepartment ?? []).map((dept) => {
+            {(Array.isArray(stats?.byDepartment) ? stats.byDepartment : []).map((dept) => {
               const pct =
                 stats && stats.total > 0 ? Math.round((dept.count / stats.total) * 100) : 0;
               const isSelected = departmentFilter === dept.name;
@@ -825,7 +825,7 @@ export function DashboardPage() {
       </div>
 
       {/* Recent Submissions Strip */}
-      {stats && stats.recentComplaints.length > 0 && (
+      {stats?.recentComplaints?.length > 0 && (
         <section className="cl-card p-6">
           <h2 className="font-display text-base font-semibold text-[#0B1324]">
             Most Recent Submissions

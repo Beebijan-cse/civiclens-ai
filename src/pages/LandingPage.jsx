@@ -34,7 +34,9 @@ export function LandingPage() {
     };
   }, []);
 
-  const urgentCount = stats ? stats.bySeverity.Critical + stats.bySeverity.High : null;
+  const urgentCount = stats?.bySeverity
+    ? (stats.bySeverity.Critical ?? 0) + (stats.bySeverity.High ?? 0)
+    : null;
 
   return (
     <div className="bg-[#F6F8FC] text-[#0B1324] cl-page-enter">
